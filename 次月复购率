@@ -1,0 +1,64 @@
+WITH monthly_buyers AS 
+(
+    -- 计算每个月的买家数（所有在当月有购买行为的买家）
+    SELECT  SUBSTR(cn_pay_sucs_date,1,7) AS order_month
+            ,COUNT(DISTINCT user_id) AS monthly_buyers -- 当月买家数
+    FROM   --
+    WHERE   ds = MAX_PT('--')
+ -- AND     site_code = 'EU'    -------更改站点
+ -- and site_code = 'US'
+--  and site_code in ('DE','FR','UK','ES','IT')
+    GROUP BY SUBSTR(cn_pay_sucs_date,1,7)
+)
+,repeat_purchase AS 
+(
+    -- 计算用户后续的购买时间
+    SELECT  user_id
+            ,cn_pay_sucs_date AS order_date
+            ,SUBSTR(cn_pay_sucs_date,1,7) AS order_month
+    FROM   
+    WHERE   ds = MAX_PT('--')
+  -- AND     site_code = 'EU'    -------更改站点
+   --  and site_code = 'US'
+  --   and site_code in ('DE','FR','UK','ES','IT')
+)
+,next_month_repurchase AS 
+(
+    -- 计算每个用户在次月的复购情况
+    SELECT  r1.order_month AS first_month
+            ,r2.order_month AS next_month
+            ,COUNT(DISTINCT r1.user_id) AS repeat_users
+            ,(CAST(SUBSTR(r2.order_month,1,4) AS INT) - CAST(SUBSTR(r1.order_month,1,4) AS INT)) * 12 + (
+                        CAST(SUBSTR(r2.order_month,6,2) AS INT) - CAST(SUBSTR(r1.order_month,6,2) AS INT)
+            ) AS month_diff -- 计算月份差
+    FROM    repeat_purchase r1
+    JOIN    repeat_purchase r2
+    ON      r1.user_id = r2.user_id
+    AND     r1.order_month < r2.order_month -- 确保r1是在r2之前的订单
+    GROUP BY r1.order_month
+             ,r2.order_month
+)
+SELECT  m.order_month AS `首次购买月份`
+        ,m.monthly_buyers AS `当月买家数`
+        ,COALESCE(MAX(CASE    WHEN n.month_diff = 0 THEN n.repeat_users ELSE NULL END),0) AS M0_users -- 当月复购用户数
+        ,ROUND(COALESCE(MAX(CASE    WHEN n.month_diff = 0 THEN n.repeat_users ELSE NULL END),0) * 100.0 / m.monthly_buyers,4) AS M0_rate -- 当月复购率
+        ,COALESCE(MAX(CASE    WHEN n.month_diff = 1 THEN n.repeat_users ELSE NULL END),0) AS M1_users -- 次月复购用户数
+        ,ROUND(COALESCE(MAX(CASE    WHEN n.month_diff = 1 THEN n.repeat_users ELSE NULL END),0) * 100.0 / m.monthly_buyers,2) AS M1_rate
+        ,ROUND(COALESCE(MAX(CASE    WHEN n.month_diff = 2 THEN n.repeat_users ELSE NULL END),0) * 100.0 / m.monthly_buyers,2) AS M2_rate
+        ,ROUND(COALESCE(MAX(CASE    WHEN n.month_diff = 3 THEN n.repeat_users ELSE NULL END),0) * 100.0 / m.monthly_buyers,2) AS M3_rate
+        ,ROUND(COALESCE(MAX(CASE    WHEN n.month_diff = 4 THEN n.repeat_users ELSE NULL END),0) * 100.0 / m.monthly_buyers,2) AS M4_rate
+        ,ROUND(COALESCE(MAX(CASE    WHEN n.month_diff = 5 THEN n.repeat_users ELSE NULL END),0) * 100.0 / m.monthly_buyers,2) AS M5_rate
+        ,ROUND(COALESCE(MAX(CASE    WHEN n.month_diff = 6 THEN n.repeat_users ELSE NULL END),0) * 100.0 / m.monthly_buyers,2) AS M6_rate
+        ,ROUND(COALESCE(MAX(CASE    WHEN n.month_diff = 7 THEN n.repeat_users ELSE NULL END),0) * 100.0 / m.monthly_buyers,2) AS M7_rate
+        ,ROUND(COALESCE(MAX(CASE    WHEN n.month_diff = 8 THEN n.repeat_users ELSE NULL END),0) * 100.0 / m.monthly_buyers,2) AS M8_rate
+        ,ROUND(COALESCE(MAX(CASE    WHEN n.month_diff = 9 THEN n.repeat_users ELSE NULL END),0) * 100.0 / m.monthly_buyers,2) AS M9_rate
+        ,ROUND(COALESCE(MAX(CASE    WHEN n.month_diff = 10 THEN n.repeat_users ELSE NULL END),0) * 100.0 / m.monthly_buyers,2) AS M10_rate
+        ,ROUND(COALESCE(MAX(CASE    WHEN n.month_diff = 11 THEN n.repeat_users ELSE NULL END),0) * 100.0 / m.monthly_buyers,2) AS M11_rate
+        ,ROUND(COALESCE(MAX(CASE    WHEN n.month_diff = 12 THEN n.repeat_users ELSE NULL END),0) * 100.0 / m.monthly_buyers,2) AS M12_rate
+FROM    monthly_buyers m
+LEFT JOIN next_month_repurchase n
+ON      m.order_month = n.first_month -- 按月份关联
+GROUP BY m.order_month
+         ,m.monthly_buyers
+ORDER BY m.order_month
+;
